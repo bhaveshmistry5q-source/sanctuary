@@ -44,13 +44,6 @@ export default function HomePage() {
           <span className="h-px w-14 bg-[#c9bba9]" />
         </div>
 
-        {/* Names */}
-        <p className="font-mono-retro text-xs tracking-[0.2em] text-[#6b5b4a]">
-          BHAVII
-          <span className="mx-3 text-[#a8863f]">×</span>
-          VAIDUU
-        </p>
-
         {/* Gujlish thought — handwritten */}
         <p className="font-handwriting mt-7 text-2xl leading-[1.4] text-[#6b5b4a]">
           Thodi vaat, thodi khamoshi,
