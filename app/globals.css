@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+:root {
+  --sanctuary-ivory: #f5ede0;
+  --sanctuary-ivory-deep: #e8dcc8;
+  --sanctuary-paper: #eee6d8;
+  --sanctuary-ink: #2a201a;
+  --sanctuary-muted: #6b5b4a;
+  --sanctuary-gold: #a8863f;
+  --sanctuary-line: #c9bba9;
+  --sanctuary-rose: #a87068;
+  --sanctuary-sage: #87927d;
+
+  --vault-bg: #1F1812;
+  --vault-surface: #2B211A;
+  --vault-line: #4A3A2A;
+  --vault-text: #F2E4C9;
+  --vault-muted: #A89678;
+  --vault-gold: #D9A441;
+  --vault-rose: #C97F6B;
+  --vault-sage: #87927D;
+  --vault-dim: #6B5A48;
+}
+
+@theme inline {
+  --color-background: var(--sanctuary-ivory);
+  --color-foreground: var(--sanctuary-ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--sanctuary-ivory);
+}
+
+body {
+  margin: 0;
+  background: var(--sanctuary-ivory);
+  color: var(--sanctuary-ink);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.font-serif-vintage {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-optical-sizing: auto;
+}
+
+.font-handwriting {
+  font-family: 'Caveat', 'Brush Script MT', cursive;
+}
+
+.font-mono-retro {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+}
+
+.font-sans-ui {
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--sanctuary-rose);
+  color: #fffaf4;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.landing-bg {
+  background: radial-gradient(
+    ellipse 80% 60% at 50% 40%,
+    #f9f3e8 0%,
+    #f5ede0 45%,
+    #ecdfc9 100%
+  );
+}
+
+.landing-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* Hide scrollbar but keep scroll functionality */
+.hide-scrollbar {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;      /* Firefox */
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;              /* Chrome, Safari */
+}
