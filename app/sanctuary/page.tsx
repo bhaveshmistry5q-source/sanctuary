@@ -167,30 +167,27 @@ export default function SanctuaryDashboard() {
               </span>
             </button>
 
-            {/* 04 — Everyday Us */}
+                        {/* 04 — Book of Us */}
             <button
-              onClick={() => router.push("/sanctuary/everyday")}
+              onClick={() => router.push("/sanctuary/book")}
               className="group relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-[1.4rem] border border-[#4A3A2A] bg-[#2B211A] p-6 text-left transition-all duration-500 hover:-translate-y-1 hover:border-[#D9A441]/60 sm:p-7"
             >
               <span className="font-serif-vintage absolute right-6 top-6 text-2xl text-[#C97F6B]/40 transition-transform duration-500 group-hover:rotate-6 sm:right-7 sm:top-7">
                 04
               </span>
-
               <div>
                 <p className="font-mono-retro text-[10px] uppercase tracking-[0.28em] text-[#D9A441]">
-                  Everyday Us
+                  Book of Us
                 </p>
                 <h3 className="font-serif-vintage mt-10 text-2xl leading-tight sm:text-3xl">
-                  The Days In Between.
+                  Words that stayed.
                 </h3>
                 <p className="font-serif-vintage mt-3 max-w-[260px] text-sm leading-6 text-[#A89678]">
-                  Moti memories vachche, aa nani moments j toh aapdi story ne
-                  apni banave chhe.
+                  Aa book ma aapdi badhi javaab chats ane yaado chhe. Ek pan vaat bahar nahi geli.
                 </p>
               </div>
-
               <span className="font-mono-retro mt-6 self-end text-xs text-[#A89678] transition-transform duration-300 group-hover:translate-x-1 group-hover:text-[#D9A441]">
-                Enter the chaos →
+                Open the book →
               </span>
             </button>
           </div>

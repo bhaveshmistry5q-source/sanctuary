@@ -25,7 +25,7 @@ export default function HomePage() {
           A Quiet Place for Us
         </p>
 
-        {/* Main title */}
+        {/*` Main title */}
         <h1 className="font-serif-vintage mt-6 text-[4.5rem] font-medium leading-[0.95] tracking-[-0.03em] text-[#2a201a] sm:text-[6rem] md:text-[7rem]">
   Sanctuary
 </h1>
