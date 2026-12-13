@@ -234,7 +234,12 @@ export default function BookOfUs({
   const leafR = useRef<HTMLDivElement>(null);
   const fitRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const rotRef = useRef(false);
+  const singleRef = useRef(false); // phone portrait: one page at a time
+  const onRightRef = useRef(false);
+  const [onRight, setOnRight] = useState(false);
+  const swipedRef = useRef(false);
+  const stepRef = useRef<(d: number) => void>(() => {});
+  const cameraRef = useRef<(animate: boolean) => void>(() => {});
 
   /* Flip request. A click during a flip is queued (not ignored) so the book always feels responsive. */
   const go = useCallback(
@@ -251,6 +256,32 @@ export default function BookOfUs({
     },
     [N]
   );
+
+  /* One step = one spread on wide screens, one single page on phones. */
+  const step = useCallback(
+    (d: number) => {
+      if (!singleRef.current) {
+        go(d);
+        return;
+      }
+      if (busyRef.current) {
+        queuedRef.current = d;
+        return;
+      }
+      const p = curRef.current * 2 + (onRightRef.current ? 1 : 0);
+      const p2 = p + d;
+      if (p2 < 0 || p2 > N * 2 + 1) return;
+      const s2 = Math.floor(p2 / 2);
+      const r2 = p2 % 2 === 1;
+      onRightRef.current = r2;
+      setOnRight(r2);
+      if (s2 !== curRef.current) go(s2 - curRef.current);
+    },
+    [N, go]
+  );
+  useIsoLayoutEffect(() => {
+    stepRef.current = step;
+  }, [step]);
 
   /* Animation runs with direct style updates (no React re-render per frame). */
   useIsoLayoutEffect(() => {
@@ -285,53 +316,81 @@ export default function BookOfUs({
       if (u < 1) {
         rafRef.current = requestAnimationFrame(step);
       } else {
-        L.style.display = "none";
-        R.style.display = "none";
+        // Leaf stays visible until React has committed the new pages (hidden in the effect below),
+        // otherwise the old page blinks for one frame.
         curRef.current = anim.b;
         setCur(anim.b);
         setAnim(null);
         busyRef.current = false;
         const q = queuedRef.current;
         queuedRef.current = 0;
-        if (q) setTimeout(() => go(q), 0);
+        if (q) setTimeout(() => stepRef.current(q), 0);
       }
     };
     rafRef.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafRef.current);
   }, [anim, go]);
 
+  /* Hide the leaves only after the new pages are in the DOM (no blink) */
+  useIsoLayoutEffect(() => {
+    if (anim) return;
+    if (leafL.current) leafL.current.style.display = "none";
+    if (leafR.current) leafR.current.style.display = "none";
+  }, [anim]);
+
   /* Keyboard */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") go(1);
-      if (e.key === "ArrowLeft") go(-1);
+      if (e.key === "ArrowRight") step(1);
+      if (e.key === "ArrowLeft") step(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go]);
+  }, [step]);
 
-  /* Fit stage to the screen (rotates on portrait phones) */
+  /* Fit to screen. Wide screens: whole book. Portrait phones: zoom on ONE page (upright, readable). */
   useEffect(() => {
+    const LC = [437, 612]; // centre of left page on the photo
+    const RC = [1036, 648]; // centre of right page
+    const lay = { k: 1, aw: 0, ah: 0 };
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    const camera = (animate: boolean) => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      if (singleRef.current) {
+        const c = onRightRef.current ? RC : LC;
+        const tx = clamp(lay.aw / 2 - c[0] * lay.k, lay.aw - STAGE_W * lay.k, 0);
+        const ty = clamp(lay.ah / 2 - c[1] * lay.k, lay.ah - STAGE_H * lay.k, 0);
+        stage.style.transition = animate ? `transform ${FLIP_MS}ms ease-in-out` : "none";
+        stage.style.transform = `translate(${tx}px,${ty}px) scale(${lay.k})`;
+      } else {
+        stage.style.transition = "none";
+        stage.style.transform = `scale(${lay.k})`;
+      }
+    };
+    cameraRef.current = camera;
     const resize = () => {
       const fit = fitRef.current;
-      const stage = stageRef.current;
-      if (!fit || !stage) return;
+      if (!fit) return;
       const host = fit.parentElement!;
       const aw = host.clientWidth - 8;
       const ah = host.clientHeight - (showControls ? 56 : 8);
-      const rot = aw < ah && aw < 700;
-      rotRef.current = rot;
-      if (rot) {
-        const k = Math.min(aw / STAGE_H, ah / STAGE_W);
-        fit.style.width = STAGE_H * k + "px";
-        fit.style.height = STAGE_W * k + "px";
-        stage.style.transform = `translate(${STAGE_H * k}px,0) rotate(90deg) scale(${k})`;
+      const single = aw < ah;
+      singleRef.current = single;
+      lay.aw = aw;
+      lay.ah = ah;
+      if (single) {
+        lay.k = Math.max(aw / 640, ah / STAGE_H);
+        fit.style.width = aw + "px";
+        fit.style.height = ah + "px";
+        fit.style.overflow = "hidden";
       } else {
-        const k = Math.min(aw / STAGE_W, ah / STAGE_H, 1.1);
-        fit.style.width = STAGE_W * k + "px";
-        fit.style.height = STAGE_H * k + "px";
-        stage.style.transform = `scale(${k})`;
+        lay.k = Math.min(aw / STAGE_W, ah / STAGE_H, 1.1);
+        fit.style.width = STAGE_W * lay.k + "px";
+        fit.style.height = STAGE_H * lay.k + "px";
+        fit.style.overflow = "visible";
       }
+      camera(false);
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -343,23 +402,31 @@ export default function BookOfUs({
     };
   }, [showControls]);
 
-  /* Click / swipe */
+  /* Phone: slide the camera to the page we moved to (runs together with the flip) */
+  useEffect(() => {
+    cameraRef.current(true);
+  }, [onRight]);
+
+  /* Tap left / right side, or swipe */
   const onClick = (e: React.MouseEvent) => {
+    if (swipedRef.current) return; // a swipe already handled this touch
     const r = fitRef.current!.getBoundingClientRect();
-    const f = rotRef.current ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
-    go(f > 0.5 ? 1 : -1);
+    step((e.clientX - r.left) / r.width > 0.5 ? 1 : -1);
   };
   const touch = useRef<[number, number] | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
     touch.current = [e.touches[0].clientX, e.touches[0].clientY];
   };
   const onTouchEnd = (e: React.TouchEvent) => {
-    const s = touch.current;
+    const st = touch.current;
     touch.current = null;
-    if (!s) return;
-    const t = e.changedTouches[0];
-    const d = rotRef.current ? t.clientY - s[1] : t.clientX - s[0];
-    if (Math.abs(d) > 40) go(d < 0 ? 1 : -1);
+    if (!st) return;
+    const d = e.changedTouches[0].clientX - st[0];
+    if (Math.abs(d) > 40) {
+      swipedRef.current = true; // stop the follow-up click from flipping twice
+      setTimeout(() => (swipedRef.current = false), 400);
+      step(d < 0 ? 1 : -1);
+    }
   };
 
   /* Which page sits on each side right now */
@@ -399,9 +466,9 @@ export default function BookOfUs({
       </div>
       {showControls && (
         <div className="bou-ctl">
-          <button aria-label="Previous page" disabled={cur === 0 && !anim} onClick={() => go(-1)}>Previous</button>
+          <button aria-label="Previous page" disabled={cur === 0 && !anim} onClick={() => step(-1)}>Previous</button>
           <span>Pages {cur * 2 + 1}–{cur * 2 + 2} of {N * 2 + 2}</span>
-          <button aria-label="Next page" disabled={cur === N && !anim} onClick={() => go(1)}>Next</button>
+          <button aria-label="Next page" disabled={cur === N && !anim} onClick={() => step(1)}>Next</button>
         </div>
       )}
     </div>
