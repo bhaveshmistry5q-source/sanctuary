@@ -96,7 +96,7 @@ const CSS = `
 .bou-plane{position:absolute;left:0;top:0;width:640px;height:800px;transform-origin:0 0}
 .bou-persp{position:absolute;inset:0;perspective:1500px}
 .bou-pg,.bou-leaf{position:absolute;inset:0}
-.bou-leaf{position:absolute;inset:0;background-size:100% 100%;will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden;z-index:20;}
+.bou-leaf{display:none;background-size:100% 100%;will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .bou-sh{position:absolute;inset:0;pointer-events:none;opacity:0}
 .bou-leafL .bou-sh{background:linear-gradient(90deg,rgba(35,14,2,.9),rgba(35,14,2,0) 60%)}
 .bou-leafR .bou-sh{background:linear-gradient(270deg,rgba(35,14,2,.9),rgba(35,14,2,0) 60%)}
@@ -217,7 +217,7 @@ export default function BookOfUs({
   nameV = "Vaiduu",
   assetsPath = "/book-of-us",
   height = "100dvh",
-  showControls = true,
+  showControls = false,
   className,
 }: BookOfUsProps) {
   const N = spreads.length - 1;
@@ -260,29 +260,22 @@ export default function BookOfUs({
     const fwd = anim.b > anim.a;
     const shL = L.lastElementChild as HTMLElement;
     const shR = R.lastElementChild as HTMLElement;
-
     const apply = (deg: number) => {
       const s = 0.75 * Math.sin((deg * Math.PI) / 180);
       if (deg < 90) {
-        // જ્યારે પેજ અડધાથી ઓછું ફર્યું હોય, ત્યારે જમણું પાનું દેખાય
+        R.style.display = "block";
+        L.style.display = "none";
         R.style.transform = `rotateY(${-deg}deg)`;
-        R.style.zIndex = "30";
-        L.style.zIndex = "10";
         shR.style.opacity = String(s);
-        shL.style.opacity = "0";
       } else {
-        // જ્યારે પેજ અડધાથી વધુ ફર્યું હોય, ત્યારે ડાબું પાનું દેખાય
+        L.style.display = "block";
+        R.style.display = "none";
         L.style.transform = `rotateY(${180 - deg}deg)`;
-        L.style.zIndex = "30";
-        R.style.zIndex = "10";
         shL.style.opacity = String(s);
-        shR.style.opacity = "0";
       }
     };
     const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-    
     apply(fwd ? 0 : 180);
-    
     let t0 = 0;
     const step = (t: number) => {
       if (!t0) t0 = t;
@@ -292,19 +285,12 @@ export default function BookOfUs({
       if (u < 1) {
         rafRef.current = requestAnimationFrame(step);
       } else {
+        L.style.display = "none";
+        R.style.display = "none";
         curRef.current = anim.b;
         setCur(anim.b);
         setAnim(null);
         busyRef.current = false;
-        
-        // એનિમેશન પૂરું થાય પછી લીફને સાફ કરો (જેથી બીજી વાર ફ્લિપ કરી શકાય)
-        L.style.transform = "rotateY(0deg)";
-        R.style.transform = "rotateY(0deg)";
-        L.style.zIndex = "10";
-        R.style.zIndex = "10";
-        shL.style.opacity = "0";
-        shR.style.opacity = "0";
-
         const q = queuedRef.current;
         queuedRef.current = 0;
         if (q) setTimeout(() => go(q), 0);
@@ -313,6 +299,7 @@ export default function BookOfUs({
     rafRef.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafRef.current);
   }, [anim, go]);
+
   /* Keyboard */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -410,6 +397,13 @@ export default function BookOfUs({
           </div>
         </div>
       </div>
+      {showControls && (
+        <div className="bou-ctl">
+          <button aria-label="Previous page" disabled={cur === 0 && !anim} onClick={() => go(-1)}>Previous</button>
+          <span>Pages {cur * 2 + 1}–{cur * 2 + 2} of {N * 2 + 2}</span>
+          <button aria-label="Next page" disabled={cur === N && !anim} onClick={() => go(1)}>Next</button>
+        </div>
+      )}
     </div>
   );
 }

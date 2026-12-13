@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useViewer } from "../../context/ViewerContext";
 import { friendlyError } from "@/lib/errors";
 import BookOfUs from "../components/BookOfUs";
-import { Spread, Msg } from "../components/BookOfUs";
+import { Spread, Msg, ChatData } from "../components/BookOfUs";
 
 export default function BookPage() {
   const router = useRouter();
@@ -34,31 +34,35 @@ export default function BookPage() {
 
   if (loading) return <main className="min-h-screen bg-[#1F1812] flex items-center justify-center text-[#A89678]">Opening the book...</main>;
 
-  // આપણે ડેટાબેઝના મેસેજને Claude ના ફોર્મેટમાં ફેરવીશું
-  const myMsgs: Msg[] = chats.map((c) => [
-    c.sender === "Bhavii" ? "B" : "V", 
-    c.message, 
-    c.message_date || ""
+  const all: Msg[] = chats.map((c) => [
+    c.sender === "Bhavii" ? "B" : "V",
+    c.message,
+    c.message_date || "",
   ]);
 
-  // 1st પેજ પર લેટર, અને 2nd પેજ પર ચેટ
-  const customSpreads: Spread[] = [
-    {
-      left: { kind: "letter" },
-      right: { 
-        kind: "chat", 
-        title: "Our Chats", 
-        sub: "A never-ending conversation ♡", 
-        infinity: true,
-        msgs: myMsgs.length > 0 ? myMsgs : [["B", "No messages yet...", "Now"]] 
-      },
-    },
-    // આપણે અહીં બીજા પેજ ઉમેરી શકીએ, પણ હાલ 1 જ રાખીએ
-    {
-      left: { kind: "end" },
-      right: { kind: "end" }
-    }
-  ];
+  // 7 messages per page. Page 1 = letter + first chat page, then chats on both pages.
+  const PER_PAGE = 7;
+  const pages: ChatData[] = [];
+  for (let i = 0; i < all.length; i += PER_PAGE) {
+    pages.push({ kind: "chat", day: "♡", msgs: all.slice(i, i + PER_PAGE) });
+  }
+  if (pages.length === 0) {
+    pages.push({ kind: "chat", day: "♡", msgs: [["B", "No messages yet...", "Now"]] });
+  }
+  pages[0] = {
+    ...pages[0],
+    title: "Our Chats",
+    sub: "A never-ending conversation ♡",
+    infinity: true,
+  };
+
+  const customSpreads: Spread[] = [{ left: { kind: "letter" }, right: pages[0] }];
+  for (let i = 1; i < pages.length; i += 2) {
+    customSpreads.push({ left: pages[i], right: pages[i + 1] ?? { kind: "end" } });
+  }
+  if (customSpreads[customSpreads.length - 1].right.kind !== "end") {
+    customSpreads.push({ left: { kind: "end" }, right: { kind: "end" } });
+  }
 
   return (
     <main className="relative min-h-screen bg-[#0e0703] text-[#F2E4C9]">
@@ -71,7 +75,6 @@ export default function BookPage() {
 
       {/* આપણે Claude નો બનાવેલો કોમ્પોનન્ટ વાપરીશું */}
       <BookOfUs spreads={customSpreads} />
-      <BookOfUs spreads={customSpreads} showControls={false} />
     </main>
   );
 }
