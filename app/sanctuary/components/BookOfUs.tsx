@@ -250,9 +250,7 @@ export default function BookOfUs({
   const leafR = useRef<HTMLDivElement>(null);
   const fitRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const singleRef = useRef(false); // phone portrait: one page at a time
-  const onRightRef = useRef(false);
-  const [onRight, setOnRight] = useState(false);
+  const rotRef = useRef(false); // phone held upright: the whole book is shown sideways (landscape)
   const swipedRef = useRef(false);
   const [phase, setPhase] = useState<"closed" | "opening" | "open">(skipIntro ? "open" : "closed");
   const phaseRef = useRef<"closed" | "opening" | "open">(skipIntro ? "open" : "closed");
@@ -260,7 +258,6 @@ export default function BookOfUs({
   const worldRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const stepRef = useRef<(d: number) => void>(() => {});
-  const cameraRef = useRef<(animate: boolean) => void>(() => {});
 
   /* Flip request. A click during a flip is queued (not ignored) so the book always feels responsive. */
   const go = useCallback(
@@ -283,11 +280,6 @@ export default function BookOfUs({
     if (phaseRef.current !== "closed") return;
     phaseRef.current = "opening";
     setPhase("opening");
-    if (singleRef.current) {
-      onRightRef.current = false;
-      setOnRight(false);
-    }
-    cameraRef.current(true);
     const scene = sceneRef.current;
     const world = worldRef.current;
     const cover = coverRef.current;
@@ -322,31 +314,16 @@ export default function BookOfUs({
     requestAnimationFrame(tick);
   }, []);
 
-  /* One step = one spread on wide screens, one single page on phones. */
+  /* One step = one spread (the intro opens the book first). */
   const step = useCallback(
     (d: number) => {
       if (phaseRef.current !== "open") {
         if (phaseRef.current === "closed") openBook();
         return;
       }
-      if (!singleRef.current) {
-        go(d);
-        return;
-      }
-      if (busyRef.current) {
-        queuedRef.current = d;
-        return;
-      }
-      const p = curRef.current * 2 + (onRightRef.current ? 1 : 0);
-      const p2 = p + d;
-      if (p2 < 0 || p2 > N * 2 + 1) return;
-      const s2 = Math.floor(p2 / 2);
-      const r2 = p2 % 2 === 1;
-      onRightRef.current = r2;
-      setOnRight(r2);
-      if (s2 !== curRef.current) go(s2 - curRef.current);
+      go(d);
     },
-    [N, go, openBook]
+    [go, openBook]
   );
   useIsoLayoutEffect(() => {
     stepRef.current = step;
@@ -421,40 +398,35 @@ export default function BookOfUs({
     return () => window.removeEventListener("keydown", onKey);
   }, [step, openBook]);
 
-  /* Fit to screen. Wide screens: whole book. Portrait phones: zoom on ONE page (upright, readable). */
+  /* Fit to screen. Landscape: whole scene. Phone held upright: the same scene turned sideways (always landscape). */
   useEffect(() => {
-    const LC = [437, 612]; // centre of left page on the photo
-    const RC = [1036, 648]; // centre of right page
-    const CC = [780, 600]; // centre of the closed book
     const lay = { k: 1, aw: 0, ah: 0 };
-    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-    const camera = (animate: boolean) => {
+    const CX = 724; // centre of the book area on the stage
+    const CY = 625;
+    const camera = () => {
       const stage = stageRef.current;
       if (!stage) return;
-      if (singleRef.current) {
-        const c = phaseRef.current === "closed" ? CC : onRightRef.current ? RC : LC;
-        const tx = clamp(lay.aw / 2 - c[0] * lay.k, lay.aw - STAGE_W * lay.k, 0);
-        const ty = clamp(lay.ah / 2 - c[1] * lay.k, lay.ah - STAGE_H * lay.k, 0);
-        stage.style.transition = animate ? `transform ${FLIP_MS}ms ease-in-out` : "none";
-        stage.style.transform = `translate(${tx}px,${ty}px) scale(${lay.k})`;
+      stage.style.transition = "none";
+      if (rotRef.current) {
+        const tx = lay.aw / 2 + lay.k * CY;
+        const ty = lay.ah / 2 - lay.k * CX;
+        stage.style.transform = `translate(${tx}px,${ty}px) rotate(90deg) scale(${lay.k})`;
       } else {
-        stage.style.transition = "none";
         stage.style.transform = `scale(${lay.k})`;
       }
     };
-    cameraRef.current = camera;
     const resize = () => {
       const fit = fitRef.current;
       if (!fit) return;
       const host = fit.parentElement!;
       const aw = host.clientWidth - 8;
       const ah = host.clientHeight - (showControls ? 56 : 8);
-      const single = aw < ah;
-      singleRef.current = single;
+      const rot = aw < ah;
+      rotRef.current = rot;
       lay.aw = aw;
       lay.ah = ah;
-      if (single) {
-        lay.k = Math.max(aw / 640, ah / STAGE_H);
+      if (rot) {
+        lay.k = Math.min(ah / 1400, aw / 860);
         fit.style.width = aw + "px";
         fit.style.height = ah + "px";
         fit.style.overflow = "hidden";
@@ -464,7 +436,7 @@ export default function BookOfUs({
         fit.style.height = STAGE_H * lay.k + "px";
         fit.style.overflow = "visible";
       }
-      camera(false);
+      camera();
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -476,16 +448,12 @@ export default function BookOfUs({
     };
   }, [showControls]);
 
-  /* Phone: slide the camera to the page we moved to (runs together with the flip) */
-  useEffect(() => {
-    cameraRef.current(true);
-  }, [onRight]);
-
   /* Tap left / right side, or swipe */
   const onClick = (e: React.MouseEvent) => {
     if (swipedRef.current) return; // a swipe already handled this touch
     const r = fitRef.current!.getBoundingClientRect();
-    step((e.clientX - r.left) / r.width > 0.5 ? 1 : -1);
+    const f = rotRef.current ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
+    step(f > 0.5 ? 1 : -1);
   };
   const touch = useRef<[number, number] | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
@@ -495,7 +463,8 @@ export default function BookOfUs({
     const st = touch.current;
     touch.current = null;
     if (!st) return;
-    const d = e.changedTouches[0].clientX - st[0];
+    const t = e.changedTouches[0];
+    const d = rotRef.current ? t.clientY - st[1] : t.clientX - st[0];
     if (Math.abs(d) > 40) {
       swipedRef.current = true; // stop the follow-up click from flipping twice
       setTimeout(() => (swipedRef.current = false), 400);
