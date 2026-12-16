@@ -3,8 +3,8 @@
  * BookOfUs.tsx — vintage 3D page-flip memory book (self-contained, no extra dependencies).
  *
  * Setup:
- * 1. Copy the 5 images from book-of-us/ into your public folder at /public/book-of-us/
- *    (clean.jpg, texL.jpg, texR.jpg, polaroid.png, sprig.png).
+ * 1. Copy the images from book-of-us/ into your public folder at /public/book-of-us/
+ *    (bg.jpg, closedBook.webp, openBook.webp, coverTex.jpg, texL.jpg, texR.jpg, polaroid.png, sprig.png).
  * 2. Import and use:  <BookOfUs />   (or pass your own `spreads`).
  *
  * First spread = letter (left) + chat (right). Next spreads = chats on both pages.
@@ -84,6 +84,9 @@ const MATRIX_L = "matrix3d(0.7817588679372376,0.11914786882209219,0,7.7858529406
 const MATRIX_R = "matrix3d(1.040925708590275,0.08593619686362716,0,7.658887863930448e-05,-0.12508014157062944,0.7888499255501078,0,-0.00013644495973176977,0,0,1,0,729.0,266.0,0,1)";
 const POL = [0, 554, 255, 246]; // [x, y, w, h] in page px
 const SPG = [0, 291, 191, 310];
+const MATRIX_C = "matrix3d(0.8448115458015268,-0.03886942390267176,0,3.205510496183206e-05,-0.0439590485116762,0.7007809324043544,0,-0.00022058782013641086,0,0,1,0,488.0,230.0,0,1)"; // closed-book cover plane (world coords)
+const PAD = 0; // (left padding of the closed-book layer, not needed now)
+const DOLLY = { s: 1.0585574273630487, th: 7.2534721284149715, tx: 266.8273596909746, ty: -51.44264781821903 }; // camera move: closed book -> open book
 const STAGE_W = 1448;
 const STAGE_H = 1086;
 const FLIP_MS = 950;
@@ -130,34 +133,16 @@ const CSS = `
 .bou-ctl button:disabled{opacity:.35;cursor:default}
 .bou-ctl button:focus-visible{outline:2px solid #ffd98a;outline-offset:2px}
 .bou-scene{position:absolute;inset:0;background-size:${STAGE_W}px ${STAGE_H}px;background-repeat:no-repeat}
-.bou-cb{position:absolute;left:424px;top:262px;width:620px;height:750px;perspective:1800px;cursor:pointer;outline:none}
-.bou-cb>div{position:absolute}
-.bou-cb-shadow{left:-40px;top:20px;width:700px;height:800px;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,.8),rgba(0,0,0,0) 68%);filter:blur(14px)}
-.bou-cb-back{left:2px;top:2px;width:640px;height:768px;border-radius:8px 18px 18px 8px;background:#1a0c05;box-shadow:0 0 0 1px #000}
-.bou-cb-pages{left:0;top:0;width:632px;height:760px;border-radius:4px 10px 10px 4px;background:linear-gradient(135deg,#e8cd97,#c4a064)}
-.bou-cb-face{left:0;top:0;width:620px;height:750px;background-size:100% 100%}
-.bou-cb-rib{left:430px;top:735px;width:26px;height:84px;background:linear-gradient(90deg,#5e1818,#a43232 50%,#5e1818);clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%)}
-.bou-cb-cover{left:0;top:0;width:620px;height:750px;transform-origin:0 50%;transform-style:preserve-3d}
-.bou-cb-front,.bou-cb-rear{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.bou-cb-rear{transform:rotateY(180deg);background-size:100% 100%;border-radius:4px 0 0 4px}
-.bou-cb-front{border-radius:6px 16px 16px 6px;overflow:hidden;
- background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(120deg,#6d3f1e 0%,#46260f 45%,#2b1508 100%);
- box-shadow:inset 0 0 70px rgba(0,0,0,.6),inset -3px 0 0 rgba(255,200,120,.1)}
-.bou-cb-spine{position:absolute;left:0;top:0;bottom:0;width:62px;background:linear-gradient(90deg,#160a04,#4b2a14 60%,rgba(0,0,0,0))}
-.bou-cb-spine::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 19%,rgba(220,176,96,.6) 19% 19.5%,transparent 19.5% 20%)}
-.bou-cb-gold{position:absolute;left:84px;right:34px;top:34px;bottom:34px;border:2px solid rgba(222,178,98,.8);border-radius:4px}
-.bou-cb-gold::after{content:"";position:absolute;inset:8px;border:1px solid rgba(222,178,98,.5)}
-.bou-cb-front .bou-orn{stroke:#e0b564;width:40px;height:40px}
-.bou-cb-title{position:absolute;left:84px;right:34px;top:34px;bottom:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.bou-gold{background:linear-gradient(180deg,#f8e09c,#d3a555 50%,#8f6628);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
-.bou-cb-title .l1{font-family:'Pinyon Script',cursive;font-size:66px;line-height:80px}
-.bou-cb-title .l2{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:30px;letter-spacing:.2em;margin:6px 0 2px}
-.bou-cb-title .l3{font-family:'Pinyon Script',cursive;font-size:92px;line-height:100px}
-.bou-cb-title .l4{font-size:34px;margin-top:22px}
-.bou-cb-hint{left:0;width:100%;top:800px;text-align:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:28px;letter-spacing:.14em;color:#e0b564;animation:bou-pulse 2.2s infinite ease-in-out}
-.bou-cb.opening .bou-cb-hint{opacity:0;animation:none;transition:opacity .3s}
+.bou-world{position:absolute;left:0;top:0;width:${STAGE_W + PAD}px;height:${STAGE_H}px;transform-origin:0 0;background-size:${STAGE_W + PAD}px ${STAGE_H}px;background-repeat:no-repeat;cursor:pointer;will-change:transform}
+.bou-cplane{position:absolute;left:0;top:0;width:640px;height:780px;transform-origin:0 0}
+.bou-cpage{position:absolute;left:0;top:8px;right:14px;bottom:14px;background-size:100% 100%}
+.bou-ccover{position:absolute;inset:0;transform-origin:0 50%;transform-style:preserve-3d;will-change:transform}
+.bou-cf,.bou-cr{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-size:100% 100%}
+.bou-cr{transform:rotateY(180deg);box-shadow:inset 0 0 0 10px #3a200f,inset 0 0 40px rgba(0,0,0,.45)}
+.bou-hint{position:absolute;left:0;width:100%;top:1022px;text-align:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:30px;letter-spacing:.16em;color:#e8bf72;text-shadow:0 2px 8px #000;animation:bou-pulse 2.2s infinite ease-in-out;pointer-events:none}
+.bou-hint.off{opacity:0;animation:none;transition:opacity .3s}
 @keyframes bou-pulse{50%{opacity:.3}}
-@media (prefers-reduced-motion:reduce){.bou-glow,.bou-cb-hint{animation:none}}
+@media (prefers-reduced-motion:reduce){.bou-glow,.bou-hint{animation:none}}
 `;
 
 /* ---------- small components ---------- */
@@ -238,48 +223,6 @@ function Page({ p, ctx }: { p: PageData; ctx: Ctx }) {
   return <ChatPage c={p} ctx={ctx} />;
 }
 
-/* ---------- closed book (intro) ---------- */
-function ClosedBook({
-  base,
-  opening,
-  cbRef,
-  coverRef,
-}: {
-  base: string;
-  opening: boolean;
-  cbRef: React.RefObject<HTMLDivElement | null>;
-  coverRef: React.RefObject<HTMLDivElement | null>;
-}) {
-  const corner = (st: React.CSSProperties) => <Orn style={st} />;
-  return (
-    <div ref={cbRef} className={`bou-cb ${opening ? "opening" : ""}`} role="button" tabIndex={0} aria-label="Open the book">
-      <div className="bou-cb-shadow" />
-      <div className="bou-cb-back" />
-      <div className="bou-cb-pages" />
-      <div className="bou-cb-face" style={{ backgroundImage: `url(${base}/texR.jpg)` }} />
-      <div className="bou-cb-rib" />
-      <div ref={coverRef} className="bou-cb-cover">
-        <div className="bou-cb-front">
-          <div className="bou-cb-spine" />
-          <div className="bou-cb-gold" />
-          {corner({ left: 90, top: 40 })}
-          {corner({ right: 40, top: 40, transform: "scaleX(-1)" })}
-          {corner({ left: 90, bottom: 40, transform: "scaleY(-1)" })}
-          {corner({ right: 40, bottom: 40, transform: "scale(-1)" })}
-          <div className="bou-cb-title">
-            <div className="l1 bou-gold">The Conversation</div>
-            <div className="l2 bou-gold">between</div>
-            <div className="l3 bou-gold">Two Souls</div>
-            <div className="l4 bou-gold">♡</div>
-          </div>
-        </div>
-        <div className="bou-cb-rear" style={{ backgroundImage: `url(${base}/texL.jpg)` }} />
-      </div>
-      <div className="bou-cb-hint">Tap to open</div>
-    </div>
-  );
-}
-
 /* ---------- main component ---------- */
 export default function BookOfUs({
   spreads = DEFAULT_SPREADS,
@@ -314,7 +257,7 @@ export default function BookOfUs({
   const [phase, setPhase] = useState<"closed" | "opening" | "open">(skipIntro ? "open" : "closed");
   const phaseRef = useRef<"closed" | "opening" | "open">(skipIntro ? "open" : "closed");
   const sceneRef = useRef<HTMLDivElement>(null);
-  const cbRef = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const stepRef = useRef<(d: number) => void>(() => {});
   const cameraRef = useRef<(animate: boolean) => void>(() => {});
@@ -346,30 +289,33 @@ export default function BookOfUs({
     }
     cameraRef.current(true);
     const scene = sceneRef.current;
-    const cb = cbRef.current;
+    const world = worldRef.current;
     const cover = coverRef.current;
     const finish = () => {
       phaseRef.current = "open";
       setPhase("open");
     };
-    if (!scene || !cb || !cover) {
+    if (!scene || !world || !cover) {
       finish();
       return;
     }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const D = reduce ? 1 : 2000;
-    const SLIDE = 305;
+    const D = reduce ? 1 : 3000;
     const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
     const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
     let t0 = 0;
     const tick = (t: number) => {
       if (!t0) t0 = t;
       const u = Math.min((t - t0) / D, 1);
-      const e = ease(u);
-      cover.style.transform = `rotateY(${-180 * e}deg)`;
-      cb.style.transform = `translateX(${SLIDE * e}px)`;
-      scene.style.opacity = String(clamp01((u - 0.35) / 0.5));
-      cb.style.opacity = String(1 - clamp01((u - 0.82) / 0.18));
+      // 1) the cover swings open on its spine  2) the camera glides over to the open book  3) the open book takes over
+      const a = 180 * ease(clamp01((u - 0.04) / 0.72));
+      const p = ease(clamp01(u / 0.85));
+      const sc = 1 + (DOLLY.s - 1) * p;
+      const tx = -PAD + (DOLLY.tx + PAD) * p;
+      const ty = DOLLY.ty * p;
+      cover.style.transform = `rotateY(${-a}deg)`;
+      world.style.transform = `translate(${tx}px,${ty}px) rotate(${DOLLY.th * p}deg) scale(${sc})`;
+      scene.style.opacity = String(clamp01((u - 0.8) / 0.2));
       if (u < 1) requestAnimationFrame(tick);
       else finish();
     };
@@ -479,7 +425,7 @@ export default function BookOfUs({
   useEffect(() => {
     const LC = [437, 612]; // centre of left page on the photo
     const RC = [1036, 648]; // centre of right page
-    const CC = [734, 636]; // centre of the closed book
+    const CC = [780, 600]; // centre of the closed book
     const lay = { k: 1, aw: 0, ah: 0 };
     const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
     const camera = (animate: boolean) => {
@@ -570,8 +516,21 @@ export default function BookOfUs({
     <div className={`bou-root ${className ?? ""}`} style={{ height }}>
       <style>{CSS}</style>
       <div ref={fitRef} className="bou-fit" onClick={onClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <div ref={stageRef} className="bou-stage" style={{ backgroundImage: `url(${assetsPath}/table.jpg)` }}>
-          <div ref={sceneRef} className="bou-scene" style={{ backgroundImage: `url(${assetsPath}/clean.jpg)`, opacity: phase === "open" ? 1 : 0 }}>
+        <div ref={stageRef} className="bou-stage" style={{ backgroundImage: `url(${assetsPath}/bg.jpg)` }}>
+          {phase !== "open" && (
+            <div ref={worldRef} className="bou-world" style={{ backgroundImage: `url(${assetsPath}/closedBook.webp)`, transform: `translate(${-PAD}px,0)` }}>
+              <div className="bou-cplane" style={{ transform: MATRIX_C }}>
+                <div className="bou-persp">
+                  <div className="bou-cpage" style={{ backgroundImage: `url(${assetsPath}/texR.jpg)` }} />
+                  <div ref={coverRef} className="bou-ccover">
+                    <div className="bou-cf" style={{ backgroundImage: `url(${assetsPath}/coverTex.jpg)` }} />
+                    <div className="bou-cr" style={{ backgroundImage: `url(${assetsPath}/texL.jpg)` }} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          <div ref={sceneRef} className="bou-scene" style={{ backgroundImage: `url(${assetsPath}/openBook.webp)`, opacity: phase === "open" ? 1 : 0 }}>
           <div className="bou-plane" style={{ transform: MATRIX_L }}>
             <div className="bou-persp">
               <div className="bou-pg"><Page p={baseLeft} ctx={ctx} /></div>
@@ -592,7 +551,7 @@ export default function BookOfUs({
           </div>
           </div>
           <div className="bou-glow" />
-          {phase !== "open" && <ClosedBook base={assetsPath} opening={phase === "opening"} cbRef={cbRef} coverRef={coverRef} />}
+          {phase !== "open" && <div className={`bou-hint ${phase === "opening" ? "off" : ""}`}>Tap to open</div>}
         </div>
       </div>
       {showControls && (
